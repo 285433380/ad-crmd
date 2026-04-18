@@ -1,0 +1,129 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mysql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id          BigInt      @id @default(autoincrement())
+  username    String      @unique @db.VarChar(50)
+  password    String      @db.VarChar(255)
+  email       String?     @db.VarChar(100)
+  phone       String?     @db.VarChar(20)
+  avatar      String?     @db.VarChar(255)
+  role        String      @default("operator") @db.Enum("admin", "manager", "operator")
+  status      Int         @default(1)
+  lastLoginAt DateTime?
+  createdAt   DateTime    @default(now())
+  updatedAt   DateTime    @updatedAt
+  
+  landingPages LandingPage[]
+  customers    Customer[]
+  followups    CustomerFollowup[]
+  operationLogs OperationLog[]
+  
+  @@index([username])
+  @@index([status])
+  @@map("users")
+}
+
+model LandingPage {
+  id         BigInt   @id @default(autoincrement())
+  pageId     String   @unique @db.VarChar(50)
+  name       String   @db.VarChar(100)
+  title      String?  @db.VarChar(200)
+  category   String?  @db.VarChar(50)
+  price      Decimal  @default(0) @db.Decimal(10, 2)
+  platform   String?  @db.VarChar(50)
+  thumbnail  String?  @db.VarChar(500)
+  images     Json?
+  content    String?  @db.Text
+  status     Int      @default(1)
+  viewCount  Int      @default(0)
+  copyCount  Int      @default(0)
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+  
+  createdById BigInt?
+  createdBy   User?   @relation(fields: [createdById], references: [id])
+  
+  @@index([category])
+  @@index([platform])
+  @@index([status])
+  @@index([price])
+  @@map("landing_pages")
+}
+
+model Customer {
+  id         BigInt   @id @default(autoincrement())
+  customerId String   @unique @db.VarChar(50)
+  name       String?  @db.VarChar(100)
+  phone      String?  @db.VarChar(20)
+  wechat     String?  @db.VarChar(100)
+  source     String?  @db.VarChar(50)
+  channel    String?  @db.VarChar(50)
+  status     String   @default("new") @db.Enum("new", "contacted", "interested", "converted", "lost")
+  tags       Json?
+  notes      String?  @db.Text
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+  
+  ownerId    BigInt?
+  owner      User?    @relation(fields: [ownerId], references: [id])
+  followups  CustomerFollowup[]
+  
+  @@index([phone])
+  @@index([source])
+  @@index([status])
+  @@index([ownerId])
+  @@map("customers")
+}
+
+model CustomerFollowup {
+  id             BigInt   @id @default(autoincrement())
+  customerId     BigInt
+  customer       Customer @relation(fields: [customerId], references: [id])
+  userId         BigInt
+  user           User     @relation(fields: [userId], references: [id])
+  type           String?  @db.Enum("call", "wechat", "sms", "meeting", "other")
+  content        String   @db.Text
+  nextFollowupAt DateTime?
+  createdAt      DateTime @default(now())
+  
+  @@index([customerId])
+  @@index([userId])
+  @@map("customer_followups")
+}
+
+model DailyStat {
+  id               BigInt   @id @default(autoincrement())
+  statDate         DateTime @unique @db.Date
+  pageViews        Int      @default(0)
+  newCustomers     Int      @default(0)
+  convertedCustomers Int    @default(0)
+  revenue          Decimal  @default(0) @db.Decimal(12, 2)
+  createdAt        DateTime @default(now())
+  
+  @@map("daily_stats")
+}
+
+model OperationLog {
+  id        BigInt   @id @default(autoincrement())
+  userId    BigInt?
+  user      User?    @relation(fields: [userId], references: [id])
+  module    String?  @db.VarChar(50)
+  action    String?  @db.VarChar(50)
+  details   Json?
+  ip        String?  @db.VarChar(50)
+  createdAt DateTime @default(now())
+  
+  @@index([userId])
+  @@index([createdAt])
+  @@map("operation_logs")
+}
